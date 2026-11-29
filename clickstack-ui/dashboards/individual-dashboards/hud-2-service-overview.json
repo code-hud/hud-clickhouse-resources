@@ -181,48 +181,9 @@
           }
         },
         {
-          "id": "t1f7559ba23",
-          "x": 0,
-          "y": 6,
-          "w": 24,
-          "h": 5,
-          "name": "Live alerts (firing now; click the flow for its page)",
-          "config": {
-            "configType": "sql",
-            "displayType": "table",
-            "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT 'HudEndpointErrorRateHigh' AS Alert, 'firing' AS State, f.flow AS Flow,\n    round(dateDiff('second', nullIf(min(lg.first_seen), toDateTime64(0, 9)), now()) / 60) AS `Active for (min)`, f.service AS Service, ${env:sqlstring} AS Env\nFROM (SELECT service, flow, sumIf(duration_count, startsWith(status_code, '5')) / sum(duration_count) AS ratio FROM hud_otel.endpoint_durations\n      WHERE t >= toStartOfMinute(now()) - INTERVAL 5 MINUTE AND $__filter(env, $env) AND $__filter(service, $service) GROUP BY service, flow) AS f\nLEFT JOIN (SELECT ServiceName AS service, LogAttributes['code.flow.name'] AS flow, min(Timestamp) AS first_seen FROM hud_otel.otel_logs\n      WHERE Timestamp >= now() - INTERVAL 24 HOUR AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env)\n      AND LogAttributes['hud.forensic.type'] = 'error' GROUP BY service, flow) AS lg ON lg.service = f.service AND lg.flow = f.flow\nWHERE f.ratio > 0.05\nGROUP BY f.service, f.flow ORDER BY Flow",
-            "onClick": {
-              "type": "dashboard",
-              "target": {
-                "mode": "id",
-                "id": "6afc5a0000000000000000a3"
-              },
-              "filters": [
-                {
-                  "kind": "expressionTemplate",
-                  "expression": "service",
-                  "template": "{{Service}}"
-                },
-                {
-                  "kind": "expressionTemplate",
-                  "expression": "flow",
-                  "template": "{{Flow}}"
-                },
-                {
-                  "kind": "expressionTemplate",
-                  "expression": "env",
-                  "template": "{{Env}}"
-                }
-              ]
-            }
-          },
-          "description": "Evaluated inline: flows whose 5xx share over the last 5 minutes is above 5% (the HudEndpointErrorRateHigh rule). ClickStack has no AMP ruler."
-        },
-        {
           "id": "t3392cd58ff",
           "x": 0,
-          "y": 11,
+          "y": 6,
           "w": 8,
           "h": 6,
           "name": "Runs per minute by flow type",
@@ -239,7 +200,7 @@
         {
           "id": "taae7909720",
           "x": 8,
-          "y": 11,
+          "y": 6,
           "w": 8,
           "h": 6,
           "name": "Err Rate (%): 5xx of HTTP flows, issues of queues and custom flows",
@@ -256,7 +217,7 @@
         {
           "id": "t60cb45993e",
           "x": 16,
-          "y": 11,
+          "y": 6,
           "w": 8,
           "h": 6,
           "name": "Flow duration, all flows (ms): Avg / P50 / P90 / P99",
@@ -273,7 +234,7 @@
         {
           "id": "t6cd5d69b82",
           "x": 0,
-          "y": 17,
+          "y": 12,
           "w": 8,
           "h": 6,
           "name": "CPU (% of limit)",
@@ -290,7 +251,7 @@
         {
           "id": "tcaae0234fc",
           "x": 8,
-          "y": 17,
+          "y": 12,
           "w": 8,
           "h": 6,
           "name": "Memory (% of limit)",
@@ -307,7 +268,7 @@
         {
           "id": "t07158aef29",
           "x": 16,
-          "y": 17,
+          "y": 12,
           "w": 8,
           "h": 6,
           "name": "Event loop utilization (%)",
@@ -324,7 +285,7 @@
         {
           "id": "tca37d81f60",
           "x": 0,
-          "y": 23,
+          "y": 18,
           "w": 24,
           "h": 3,
           "name": "Flows",
@@ -336,7 +297,7 @@
         {
           "id": "t811de155ab",
           "x": 0,
-          "y": 26,
+          "y": 21,
           "w": 24,
           "h": 14,
           "name": "Flows: HTTP, queues and custom flows — click one for its page",
@@ -374,7 +335,7 @@
         {
           "id": "tc4161ad296",
           "x": 0,
-          "y": 40,
+          "y": 35,
           "w": 24,
           "h": 3,
           "name": "Functions",
@@ -386,7 +347,7 @@
         {
           "id": "t9e63aec9a9",
           "x": 0,
-          "y": 43,
+          "y": 38,
           "w": 24,
           "h": 12,
           "name": "Functions in this service, top 100 by total time — click one for its page",
@@ -424,7 +385,7 @@
         {
           "id": "taa6a969d15",
           "x": 0,
-          "y": 55,
+          "y": 50,
           "w": 24,
           "h": 3,
           "name": "Forensics",
@@ -436,7 +397,7 @@
         {
           "id": "t4e1d942fc9",
           "x": 0,
-          "y": 58,
+          "y": 53,
           "w": 24,
           "h": 10,
           "name": "Forensics (click one for its latest forensic)",
@@ -469,7 +430,7 @@
         {
           "id": "t178e32cd70",
           "x": 0,
-          "y": 68,
+          "y": 63,
           "w": 24,
           "h": 3,
           "name": "Sessions",
@@ -481,7 +442,7 @@
         {
           "id": "t429946d376",
           "x": 0,
-          "y": 71,
+          "y": 66,
           "w": 24,
           "h": 5,
           "name": "Sessions over time",
@@ -498,7 +459,7 @@
         {
           "id": "te8e4b43a27",
           "x": 0,
-          "y": 76,
+          "y": 71,
           "w": 24,
           "h": 8,
           "name": "Sessions — one row per SDK session in the range",

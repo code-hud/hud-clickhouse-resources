@@ -22,7 +22,7 @@ Every tile is a SQL query of the tables the [Hud collector](https://github.com/c
 | Dashboard | Shows |
 | --- | --- |
 | **Hud: 1. Services** | Every service with a session in the selected range, with the columns of the Hud services list: status, live sessions, functions invoked, flows invoked and last seen, plus the error rate. A live session is one that reported in the last 30 minutes; a service is Running while it has at least one. Click a service for its overview. |
-| **Hud: 2. Service Overview** | One service, in sections: Metrics (KPIs, live alerts, runs, error rate and duration, then CPU, memory and event loop utilization), Flows, Functions, Forensics and Sessions (with their pod). Every table is full width. Click a flow, function or forensic for its page. |
+| **Hud: 2. Service Overview** | One service, in sections: Metrics (KPIs, runs, error rate and duration, then CPU, memory and event loop utilization), Flows, Functions, Forensics and Sessions (with their pod). Every table is full width. Click a flow, function or forensic for its page. |
 | **Hud: 3. Flow** | One flow (HTTP endpoint, queue consumer or custom flow): runs, error rate, latency percentiles, status codes, queue latency, the functions it runs, and its exceptions, forensics and full forensic JSON. |
 | **Hud: 4. Function** | One function: runs, errors by type, latency, runs by version, its callers and callees, the flows it runs in, and its forensics. |
 | **Hud: 5. Forensic Details** | The latest Hud forensic of one error fingerprint, with all its fields. |
@@ -164,7 +164,7 @@ The alerts are attached to the `Hud endpoints` source (`--source-name`), which t
 - **A forensics saved search is not an error-rate alert.** `hud.forensic` error events are sampled (at most one forensic per issue per 6 hours), so these rules do not use one.
 - **The function rule is inert** until the regex is set. Function durations are sampled, so its p90 is of the sampled calls; its call counts are of all calls.
 
-The **Live alerts** table on **Hud: 2. Service Overview** is unchanged: it is still a query that runs when the dashboard loads (flows with more than 5% 5xx in the last 5 minutes), not one of these alerts.
+The dashboards show no alerts. ClickStack's **Alerts** page lists these rules with their state and history.
 
 ## Known limitations
 
@@ -175,7 +175,6 @@ The **Live alerts** table on **Hud: 2. Service Overview** is unchanged: it is st
 - **Forensic Details looks back 7 days.** The forensics tables on the other dashboards follow the selected time range, so on a short range they can be empty: a forensic is recorded once per fingerprint. **Hud: 5. Forensic Details** shows the latest forensic of the last 7 days, whatever the selected range, so a link from an issue still finds it.
 - **No "mapped" columns.** The metrics do not carry the SDK's static map of a service, so the Services table shows the functions and flows invoked in the selected range, not Hud's Functions mapped and Flows mapped.
 - **The `Env` column** (and `Service` or `Flow` in some tables) is there because a row link can only pass values that are in the row.
-- **Live alerts on the dashboard are not these rules.** The **Live alerts** table of **Hud: 2. Service Overview** is computed when the dashboard loads (flows with more than 5% 5xx responses in the last 5 minutes). The background rules are [Install the alert rules](#install-the-alert-rules).
 
 ## How the dashboards count
 
