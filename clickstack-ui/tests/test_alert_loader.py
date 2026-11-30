@@ -113,7 +113,8 @@ class AlertDefinitionsTest(unittest.TestCase):
         self.assertIn("FROM hud_otel.endpoint_metrics_union\n", flow)  # issues and runs in one read
         self.assertIn("INTERVAL 20 MINUTE", flow)
         self.assertIn("INTERVAL 10 MINUTE", flow)
-        self.assertIn("errors >= 1", flow)
+        self.assertIn("errors >= 3", flow)
+        self.assertIn("runs >= 20", flow)
         spike = self.alerts["HudErrorRateSpike"]
         self.assertIn("quantileExactInclusiveIf(0.99)", spike["sql"])
         self.assertIn("INTERVAL 193 HOUR", spike["sql"])  # the last hour and the 8 days before it
