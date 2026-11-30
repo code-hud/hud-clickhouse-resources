@@ -73,6 +73,27 @@ ERROR_COLUMNS = [
 ]
 # The longest error message kept, in characters; whitespace (a multi-line ZodError, say) is folded to single spaces.
 ERROR_MESSAGE_CHARS = 160
+# Where HudFlowErrors starts looking for a fingerprint's first forensic: Monday 00:00 UTC of the week before the
+# evaluation. A fixed start, not a window that slides with each evaluation: new forensics never change the first one,
+# so the error text of a fingerprint can only change when the start moves, once a week.
+FORENSIC_FROM = "toDateTime(toMonday(" + END + "), 'UTC') - INTERVAL 7 DAY"
+# The variable parts of an error message, masked so forensics of one fingerprint give one text ("Issue with id 85126
+# not found" and "... 55821 ..." are both "Issue with id N not found"): ids, long hex strings, and numbers with 3+
+# digits or a decimal point (sizes, timings). Short numbers stay ("expected 2 arguments", "HTTP 503" is not a message).
+MESSAGE_MASKS = [
+    ["[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "<id>"],
+    ["\\\\b[0-9a-f]{12,}\\\\b", "<id>"],
+    ["\\\\d+\\\\.\\\\d+|\\\\d{3,}", "N"],
+]
+
+
+def error_message(raw):
+    """An exception message as one line: masked, whitespace folded, cut to ERROR_MESSAGE_CHARS with an ellipsis."""
+    text = "replaceRegexpAll(" + raw + ", '\\\\s+', ' ')"
+    for pattern, mask in MESSAGE_MASKS:
+        text = "replaceRegexpAll(" + text + ", '" + pattern + "', '" + mask + "')"
+    return ("if(lengthUTF8(" + text + " AS fx_text) > " + str(ERROR_MESSAGE_CHARS) + ", "
+            "concat(substringUTF8(fx_text, 1, " + str(ERROR_MESSAGE_CHARS - 1) + "), '…'), fx_text)")
 FN_COLUMNS = [
     ["job", "service"],
     ["deployment_environment_name", "env"],
@@ -121,28 +142,27 @@ def flow_errors():
         "  GROUP BY " + FLOW_NO_ROUTE + ", fingerprint\n"
         "  WINDOW flow_rows AS (PARTITION BY " + FLOW_NO_ROUTE + ")"
     )
-    # The error of each fingerprint, from its first error forensic of the last 7 days (one is recorded per fingerprint
-    # every few hours): always the same forensic, so the text stays the same while the alert fires, even when a
-    # message carries ids. Forensic bodies are large and stored next to
-    # far larger baseline forensics, so that forensic is found on the small columns first, and the body is read
-    # for that one row; and only for fingerprints that can fire (enough issues in the window).
-    message = "replaceRegexpAll(JSONExtractString(Body, 'exceptions', 1, 'message'), '\\\\s+', ' ')"
+    # The error of each fingerprint, from its first error forensic since FORENSIC_FROM (one is recorded per fingerprint
+    # every few hours). The columns are part of the alert group, so they must not change while the alert fires: that
+    # forensic stays the first until FORENSIC_FROM moves (once a week), and then the message's variable parts are
+    # masked (see error_message), so the next first forensic usually reads the same.
+    # Forensic bodies are large and stored next to far larger baseline forensics, so that forensic is found on the
+    # small columns first, and the body is read for that one row; and only for fingerprints that can fire (enough
+    # issues in the window).
     frame = "JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', '{}')"
-    week = "Timestamp > " + END + " - INTERVAL 7 DAY"
+    stored = "Timestamp >= " + FORENSIC_FROM
     forensics = (
         "  SELECT env, ServiceName AS service, fingerprint,\n"
         "    any(JSONExtractString(Body, 'exceptions', 1, 'name')) AS fx_exception,\n"
-        "    any(if(lengthUTF8(" + message + ") > " + str(ERROR_MESSAGE_CHARS) + ",\n"
-        "      concat(substringUTF8(" + message + ", 1, " + str(ERROR_MESSAGE_CHARS - 1) + "), '…'), "
-        + message + ")) AS fx_message,\n"
+        "    any(" + error_message("JSONExtractString(Body, 'exceptions', 1, 'message')") + ") AS fx_message,\n"
         "    any(" + frame.format("code.function.name") + ") AS fx_function,\n"
         "    any(" + frame.format("code.file.path") + ") AS fx_file,\n"
         "    any(LogAttributes['http.response.status_code']) AS fx_status\n"
         "  FROM " + table("otel_logs") + "\n"
-        "  WHERE EventName = 'hud.forensic' AND forensic_type = 'error' AND " + week + "\n"
+        "  WHERE EventName = 'hud.forensic' AND forensic_type = 'error' AND " + stored + "\n"
         "    AND (env, ServiceName, fingerprint, Timestamp) IN (\n"
         "      SELECT env, ServiceName, fingerprint, min(Timestamp) FROM " + table("otel_logs") + "\n"
-        "      WHERE forensic_type = 'error' AND " + week + "\n"
+        "      WHERE EventName = 'hud.forensic' AND forensic_type = 'error' AND " + stored + "\n"
         "        AND fingerprint IN (SELECT fingerprint FROM " + table("endpoint_metrics_union") + "\n"
         "          WHERE " + window + " AND fingerprint != ''\n"
         "          GROUP BY fingerprint HAVING sum(issues) >= " + str(FLOW_MIN_ERRORS) + ")\n"

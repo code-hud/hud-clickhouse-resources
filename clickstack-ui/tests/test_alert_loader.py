@@ -49,6 +49,29 @@ def by_name(doc):
     return {a["name"]: a for a in doc["alerts"]}
 
 
+class ErrorMessageMaskTest(unittest.TestCase):
+    """The masked message is what keeps a fingerprint's error text the same across its forensics."""
+
+    def test_masks_ids_and_numbers(self):
+        try:
+            import chdb
+        except ImportError:
+            self.skipTest("chdb is not installed")
+        cases = [
+            ("Issue with id 85126 not found", "Issue with id N not found"),
+            ("Timeout exceeded: elapsed 10049.857436 ms, maximum: 10000 ms", "Timeout exceeded: elapsed N ms, maximum: N ms"),
+            ("Request 3f2b1c9a-1d2e-4f5a-8b9c-0d1e2f3a4b5c failed, trace 4bf92f3577b34da6a3ce929d0e0e4736",
+             "Request <id> failed, trace <id>"),
+            ("expected 2 arguments", "expected 2 arguments"),
+            ("line one\n   line two", "line one line two"),
+            ("x" * 300, "x" * (defs.ERROR_MESSAGE_CHARS - 1) + "…"),
+        ]
+        for raw, want in cases:
+            literal = "'" + raw.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+            got = chdb.query("SELECT " + defs.error_message(literal), "TSVRaw").bytes().decode()
+            self.assertEqual(got.rstrip("\n"), want, raw)
+
+
 class AlertDefinitionsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -122,6 +145,12 @@ class AlertDefinitionsTest(unittest.TestCase):
                          ["service", "env", "flow", "error", "at", "fingerprint"])
         self.assertIn("FROM hud_otel.otel_logs", flow)
         self.assertIn("min(Timestamp)", flow)
+        # The first forensic is looked for from a fixed start (last week's Monday), not a window sliding with each
+        # evaluation, and both lookups read only error forensics.
+        self.assertIn("Timestamp >= toDateTime(toMonday(", flow)
+        self.assertNotIn("Timestamp > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL",
+                         flow)
+        self.assertEqual(flow.count("WHERE EventName = 'hud.forensic' AND forensic_type = 'error'"), 2)
         self.assertIn("HAVING sum(issues) >= 3", flow)
         self.assertIn("errors AS value", flow)
         spike = self.alerts["HudErrorRateSpike"]

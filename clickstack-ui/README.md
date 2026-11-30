@@ -165,7 +165,7 @@ ClickStack's Slack webhook prints every column of the alert as `name:value` in t
 | `at` | `PrismaUsersDao.updateUserIDECheckin (users.dao.ts)` |
 | `fingerprint` | `89b9639734ffea97` |
 
-The title reads `Errors on api PUT /ide/add-ide-checkin (dog)`, and the value line `22 meets or exceeds 3` is the error count. The error comes from the fingerprint's first error forensic of the last 7 days, so it stays the same while the alert fires (a column is part of the alert's group: if it changed, ClickStack would resolve the group and fire a new one). A fingerprint whose first forensic is not stored yet shows `no forensic yet`, and when the forensic arrives the alert resolves and fires once more with the error.
+The title reads `Errors on api PUT /ide/add-ide-checkin (dog)`, and the value line `22 meets or exceeds 3` is the error count. The error comes from the fingerprint's first error forensic since Monday 00:00 UTC of the week before, a fixed start rather than a window that slides with each evaluation: a column is part of the alert's group, and if it changed, ClickStack would resolve the group and fire a new one. New forensics never change that first one, so the text can only change once a week, when the start moves. Even then it usually reads the same: ids (UUIDs, 12+ character hex) become `<id>` and numbers with 3+ digits or a decimal point become `N` ("Issue with id N not found"). A fingerprint whose messages differ in words (an account or repo name in it, say) can still post a new message on that Monday if it is firing then. A fingerprint whose first forensic is not stored yet shows `no forensic yet`, and when the forensic arrives the alert resolves and fires once more with the error.
 
 ### How they differ from the OpenSearch rules
 
