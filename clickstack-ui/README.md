@@ -22,7 +22,7 @@ Every tile is a SQL query of the tables the [Hud collector](https://github.com/c
 | Dashboard | Shows |
 | --- | --- |
 | **Hud: 1. Services** | Every service with a session in the selected range, with the columns of the Hud services list: status, live sessions, functions invoked, flows invoked and last seen, plus the error rate. A live session is one that reported in the last 30 minutes; a service is Running while it has at least one. Click a service for its overview. |
-| **Hud: 2. Service Overview** | One service, in sections: Metrics (KPIs, runs, error rate and duration, then CPU, memory and event loop utilization), Flows, Functions, Forensics and Sessions (with their pod). Every table is full width. Click a flow, function or forensic for its page. |
+| **Hud: 2. Service Overview** | One service, top to bottom: KPIs, runs, error rate and duration, then CPU, memory and event loop utilization; then the Flows, Functions, Forensics and Sessions (with their pod) tables. Every table is full width. Click a flow or function for its page, or a forensic for its JSON. |
 | **Hud: 3. Flow** | One flow (HTTP endpoint, queue consumer or custom flow): runs, error rate, latency percentiles, status codes, queue latency, the functions it runs, and its exceptions, forensics and full forensic JSON. |
 | **Hud: 4. Function** | One function: runs, errors by type, latency, runs by version, its callers and callees, the flows it runs in, and its forensics. |
 | **Hud: 5. Forensic Details** | One Hud forensic with all its fields and its full JSON: the one clicked in a forensics table, or the latest of a fingerprint (from **Issues in this flow**). |
