@@ -54,21 +54,9 @@
       "name": "Hud: 2. Service Overview",
       "tiles": [
         {
-          "id": "t3c61b1c96d",
-          "x": 0,
-          "y": 0,
-          "w": 24,
-          "h": 3,
-          "name": "Metrics",
-          "config": {
-            "displayType": "markdown",
-            "markdown": "Runs, errors, duration and machine metrics of the selected service."
-          }
-        },
-        {
           "id": "te7b0202e53",
           "x": 0,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Runs",
@@ -87,7 +75,7 @@
         {
           "id": "teadc2ecef7",
           "x": 4,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Runs vs prev week (%)",
@@ -107,7 +95,7 @@
         {
           "id": "t65aa91b2a0",
           "x": 8,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Err Rate (%)",
@@ -126,7 +114,7 @@
         {
           "id": "te5356bcd51",
           "x": 12,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Flows",
@@ -145,7 +133,7 @@
         {
           "id": "td506a4e2e2",
           "x": 16,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Functions",
@@ -164,7 +152,7 @@
         {
           "id": "ta16298a384",
           "x": 20,
-          "y": 3,
+          "y": 0,
           "w": 4,
           "h": 3,
           "name": "Sessions",
@@ -183,7 +171,7 @@
         {
           "id": "t3392cd58ff",
           "x": 0,
-          "y": 6,
+          "y": 3,
           "w": 8,
           "h": 6,
           "name": "Runs per minute by flow type",
@@ -200,7 +188,7 @@
         {
           "id": "taae7909720",
           "x": 8,
-          "y": 6,
+          "y": 3,
           "w": 8,
           "h": 6,
           "name": "Err Rate (%): 5xx of HTTP flows, issues of queues and custom flows",
@@ -217,7 +205,7 @@
         {
           "id": "t60cb45993e",
           "x": 16,
-          "y": 6,
+          "y": 3,
           "w": 8,
           "h": 6,
           "name": "Flow duration, all flows (ms): Avg / P50 / P90 / P99",
@@ -234,7 +222,7 @@
         {
           "id": "t6cd5d69b82",
           "x": 0,
-          "y": 12,
+          "y": 9,
           "w": 8,
           "h": 6,
           "name": "CPU (% of limit)",
@@ -251,7 +239,7 @@
         {
           "id": "tcaae0234fc",
           "x": 8,
-          "y": 12,
+          "y": 9,
           "w": 8,
           "h": 6,
           "name": "Memory (% of limit)",
@@ -268,7 +256,7 @@
         {
           "id": "t07158aef29",
           "x": 16,
-          "y": 12,
+          "y": 9,
           "w": 8,
           "h": 6,
           "name": "Event loop utilization (%)",
@@ -283,21 +271,9 @@
           }
         },
         {
-          "id": "tca37d81f60",
-          "x": 0,
-          "y": 18,
-          "w": 24,
-          "h": 3,
-          "name": "Flows",
-          "config": {
-            "displayType": "markdown",
-            "markdown": "HTTP, queue and custom flows. Click one for its page."
-          }
-        },
-        {
           "id": "t811de155ab",
           "x": 0,
-          "y": 21,
+          "y": 15,
           "w": 24,
           "h": 14,
           "name": "Flows: HTTP, queues and custom flows — click one for its page",
@@ -333,21 +309,9 @@
           }
         },
         {
-          "id": "tc4161ad296",
-          "x": 0,
-          "y": 35,
-          "w": 24,
-          "h": 3,
-          "name": "Functions",
-          "config": {
-            "displayType": "markdown",
-            "markdown": "The functions that take the most time. Click one for its page."
-          }
-        },
-        {
           "id": "t9e63aec9a9",
           "x": 0,
-          "y": 38,
+          "y": 29,
           "w": 24,
           "h": 12,
           "name": "Functions in this service, top 100 by total time — click one for its page",
@@ -383,29 +347,17 @@
           }
         },
         {
-          "id": "taa6a969d15",
-          "x": 0,
-          "y": 50,
-          "w": 24,
-          "h": 3,
-          "name": "Forensics",
-          "config": {
-            "displayType": "markdown",
-            "markdown": "Failed or slow requests Hud captured. Click a Forensic id for its page."
-          }
-        },
-        {
           "id": "t4e1d942fc9",
           "x": 0,
-          "y": 53,
+          "y": 41,
           "w": 24,
           "h": 10,
-          "name": "Forensics (click one for its latest forensic)",
+          "name": "Forensics in this service (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS Time, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -416,6 +368,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {
@@ -428,21 +385,9 @@
           }
         },
         {
-          "id": "t178e32cd70",
-          "x": 0,
-          "y": 63,
-          "w": 24,
-          "h": 3,
-          "name": "Sessions",
-          "config": {
-            "displayType": "markdown",
-            "markdown": "One row per SDK session, with its pod, runs, errors and machine metrics."
-          }
-        },
-        {
           "id": "t429946d376",
           "x": 0,
-          "y": 66,
+          "y": 51,
           "w": 24,
           "h": 5,
           "name": "Sessions over time",
@@ -459,7 +404,7 @@
         {
           "id": "te8e4b43a27",
           "x": 0,
-          "y": 71,
+          "y": 56,
           "w": 24,
           "h": 8,
           "name": "Sessions — one row per SDK session in the range",

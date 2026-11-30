@@ -57,7 +57,7 @@
           "id": "tc73ac01861",
           "x": 0,
           "y": 0,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Runs",
           "config": {
@@ -74,9 +74,9 @@
         },
         {
           "id": "td8c76f5dba",
-          "x": 4,
+          "x": 6,
           "y": 0,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Runs/Day",
           "config": {
@@ -93,9 +93,9 @@
         },
         {
           "id": "tc32b6b29d5",
-          "x": 8,
+          "x": 12,
           "y": 0,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Runs vs prev week (%)",
           "config": {
@@ -113,9 +113,9 @@
         },
         {
           "id": "ta9993103d3",
-          "x": 12,
+          "x": 18,
           "y": 0,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Err Rate (%)",
           "config": {
@@ -131,25 +131,10 @@
           }
         },
         {
-          "id": "tab64438842",
-          "x": 16,
-          "y": 0,
-          "w": 8,
-          "h": 16,
-          "name": "Errors (by type)",
-          "config": {
-            "configType": "sql",
-            "displayType": "table",
-            "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT error_type AS Error, round(n) AS Count, round(n * 86400 / greatest(dateDiff('second', $__fromTime, $__toTime), 1)) AS `Count/Day`,\n    round(ifNull(100 * (cur - prev) / nullIf(prev, 0), 0), 1) AS `Count vs prev %`\nFROM (SELECT error_type, sum(errors) AS n FROM (SELECT t, error_type, errors FROM hud_otel.function_counters WHERE $__fromTime >= now() - INTERVAL 30 DAY AND t >= $__fromTime AND t < $__toTime AND (t < toStartOfHour($__fromTime) + INTERVAL 1 HOUR OR (toStartOfHour($__toTime) > toStartOfHour($__fromTime) AND t >= toStartOfHour($__toTime))) AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)\n  UNION ALL SELECT hour AS t, error_type, errors FROM hud_otel.function_metrics_1h WHERE $__fromTime >= now() - INTERVAL 30 DAY AND hour >= toStartOfHour($__fromTime) + INTERVAL 1 HOUR AND hour < toStartOfHour($__toTime) AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)\n  UNION ALL SELECT hour AS t, error_type, errors FROM hud_otel.function_metrics_1h WHERE NOT ($__fromTime >= now() - INTERVAL 30 DAY) AND hour >= toStartOfHour($__fromTime) AND hour < $__toTime AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS m\nLEFT JOIN (SELECT error_type, sum(errors) AS cur FROM (SELECT error_type, errors FROM hud_otel.function_metrics_1h WHERE hour + INTERVAL 1 HOUR > $__fromTime AND hour + INTERVAL 1 HOUR <= $__toTime AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS c USING (error_type)\nLEFT JOIN (SELECT error_type, sum(errors) AS prev FROM (SELECT error_type, errors FROM hud_otel.function_metrics_1h WHERE hour + INTERVAL 1 HOUR > $__fromTime - INTERVAL 1 WEEK AND hour + INTERVAL 1 HOUR <= $__toTime - INTERVAL 1 WEEK AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS p USING (error_type)\nWHERE n > 0 AND error_type != '' ORDER BY Count DESC"
-          },
-          "description": "Count vs prev compares the complete hours of the range with the same hours a week earlier."
-        },
-        {
           "id": "tedd52f11ef",
           "x": 0,
           "y": 3,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Avg",
           "config": {
@@ -166,9 +151,9 @@
         },
         {
           "id": "t55d897a049",
-          "x": 4,
+          "x": 6,
           "y": 3,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "P90",
           "config": {
@@ -185,9 +170,9 @@
         },
         {
           "id": "t276bcdd0e6",
-          "x": 8,
+          "x": 12,
           "y": 3,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "P100",
           "config": {
@@ -204,9 +189,9 @@
         },
         {
           "id": "t4dc4e641d3",
-          "x": 12,
+          "x": 18,
           "y": 3,
-          "w": 4,
+          "w": 6,
           "h": 3,
           "name": "Dur Total",
           "config": {
@@ -225,7 +210,7 @@
           "id": "t5af6b24978",
           "x": 0,
           "y": 6,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Runs/s",
           "config": {
@@ -242,7 +227,7 @@
           "id": "tafac261bad",
           "x": 0,
           "y": 11,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Duration (ms): Avg / P50 / P90 / P99",
           "config": {
@@ -273,9 +258,24 @@
           }
         },
         {
-          "id": "tf650c1275b",
+          "id": "tab64438842",
           "x": 0,
           "y": 21,
+          "w": 24,
+          "h": 6,
+          "name": "Errors (by type)",
+          "config": {
+            "configType": "sql",
+            "displayType": "table",
+            "connectionId": "6af4960727939662854d75db",
+            "sqlTemplate": "SELECT error_type AS Error, round(n) AS Count, round(n * 86400 / greatest(dateDiff('second', $__fromTime, $__toTime), 1)) AS `Count/Day`,\n    round(ifNull(100 * (cur - prev) / nullIf(prev, 0), 0), 1) AS `Count vs prev %`\nFROM (SELECT error_type, sum(errors) AS n FROM (SELECT t, error_type, errors FROM hud_otel.function_counters WHERE $__fromTime >= now() - INTERVAL 30 DAY AND t >= $__fromTime AND t < $__toTime AND (t < toStartOfHour($__fromTime) + INTERVAL 1 HOUR OR (toStartOfHour($__toTime) > toStartOfHour($__fromTime) AND t >= toStartOfHour($__toTime))) AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)\n  UNION ALL SELECT hour AS t, error_type, errors FROM hud_otel.function_metrics_1h WHERE $__fromTime >= now() - INTERVAL 30 DAY AND hour >= toStartOfHour($__fromTime) + INTERVAL 1 HOUR AND hour < toStartOfHour($__toTime) AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)\n  UNION ALL SELECT hour AS t, error_type, errors FROM hud_otel.function_metrics_1h WHERE NOT ($__fromTime >= now() - INTERVAL 30 DAY) AND hour >= toStartOfHour($__fromTime) AND hour < $__toTime AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS m\nLEFT JOIN (SELECT error_type, sum(errors) AS cur FROM (SELECT error_type, errors FROM hud_otel.function_metrics_1h WHERE hour + INTERVAL 1 HOUR > $__fromTime AND hour + INTERVAL 1 HOUR <= $__toTime AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS c USING (error_type)\nLEFT JOIN (SELECT error_type, sum(errors) AS prev FROM (SELECT error_type, errors FROM hud_otel.function_metrics_1h WHERE hour + INTERVAL 1 HOUR > $__fromTime - INTERVAL 1 WEEK AND hour + INTERVAL 1 HOUR <= $__toTime - INTERVAL 1 WEEK AND $__filter(env, $env) AND $__filter(service, $service) AND $__filter(function, $function) AND $__filter(flow, $flow)) GROUP BY error_type) AS p USING (error_type)\nWHERE n > 0 AND error_type != '' ORDER BY Count DESC"
+          },
+          "description": "Count vs prev compares the complete hours of the range with the same hours a week earlier."
+        },
+        {
+          "id": "tf650c1275b",
+          "x": 0,
+          "y": 27,
           "w": 24,
           "h": 5,
           "name": "Runs/s by version (content hash)",
@@ -292,7 +292,7 @@
         {
           "id": "teb34ac7b42",
           "x": 0,
-          "y": 26,
+          "y": 32,
           "w": 8,
           "h": 5,
           "name": "CPU (% of limit)",
@@ -309,7 +309,7 @@
         {
           "id": "tc4ee8932ff",
           "x": 8,
-          "y": 26,
+          "y": 32,
           "w": 8,
           "h": 5,
           "name": "Event loop utilization (%)",
@@ -326,7 +326,7 @@
         {
           "id": "t7a1f9a7e10",
           "x": 16,
-          "y": 26,
+          "y": 32,
           "w": 8,
           "h": 5,
           "name": "Memory (% of limit)",
@@ -343,15 +343,15 @@
         {
           "id": "t5d3506c400",
           "x": 0,
-          "y": 31,
+          "y": 37,
           "w": 24,
           "h": 13,
-          "name": "Forensics (click a Forensic id)",
+          "name": "Forensics of this function (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -362,6 +362,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {
@@ -376,7 +381,7 @@
         {
           "id": "t02e0f00dc3",
           "x": 0,
-          "y": 44,
+          "y": 50,
           "w": 24,
           "h": 6,
           "name": "Called by (click one for its page)",
@@ -414,7 +419,7 @@
         {
           "id": "t8e8c2f5e3f",
           "x": 0,
-          "y": 50,
+          "y": 56,
           "w": 24,
           "h": 8,
           "name": "Calls (click one for its page)",
@@ -452,7 +457,7 @@
         {
           "id": "t2c89d326ea",
           "x": 0,
-          "y": 58,
+          "y": 64,
           "w": 24,
           "h": 6,
           "name": "Flows this function runs in (click one for its page)",

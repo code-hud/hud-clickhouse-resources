@@ -59,12 +59,12 @@
           "y": 0,
           "w": 24,
           "h": 5,
-          "name": "Forensic — latest for the Fingerprint, last 7 days whatever the time range (the forensic column holds the full JSON)",
+          "name": "Forensic: the one clicked, else the latest of the Fingerprint in the last 30 days (the forensic column holds the full JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, ServiceName AS Service, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, LogAttributes['issue.fingerprint'] AS Fingerprint, TraceId AS traceId, Body AS forensic FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 7 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) ORDER BY Timestamp DESC LIMIT 1"
+            "sqlTemplate": "SELECT Timestamp AS time, ServiceName AS Service, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, LogAttributes['issue.fingerprint'] AS Fingerprint, TraceId AS traceId, Body AS forensic FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 30 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) AND $__filter(toString(Timestamp), $forensic) ORDER BY Timestamp DESC LIMIT 1"
           }
         },
         {
@@ -78,7 +78,7 @@
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT kv.1 AS Field, kv.2 AS Value FROM (SELECT Body FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 7 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) ORDER BY Timestamp DESC LIMIT 1) ARRAY JOIN JSONExtractKeysAndValuesRaw(Body) AS kv"
+            "sqlTemplate": "SELECT kv.1 AS Field, kv.2 AS Value FROM (SELECT Body FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 30 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) AND $__filter(toString(Timestamp), $forensic) ORDER BY Timestamp DESC LIMIT 1) ARRAY JOIN JSONExtractKeysAndValuesRaw(Body) AS kv"
           }
         }
       ],
@@ -115,6 +115,18 @@
           "type": "QUERY_EXPRESSION",
           "expression": "LogAttributes['issue.fingerprint']",
           "where": "LogAttributes['issue.fingerprint'] != '' AND $__filter(ResourceAttributes['deployment.environment.name'], $env)",
+          "whereLanguage": "sql",
+          "isBroadcastEnabled": true,
+          "isVariableEnabled": true,
+          "sourceId": "6af4960727939662854d75df"
+        },
+        {
+          "id": "f-forensic",
+          "type": "QUERY_EXPRESSION",
+          "name": "Forensic",
+          "variableName": "forensic",
+          "expression": "toString(Timestamp)",
+          "where": "EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation)",
           "whereLanguage": "sql",
           "isBroadcastEnabled": true,
           "isVariableEnabled": true,
