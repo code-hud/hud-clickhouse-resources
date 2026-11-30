@@ -54,6 +54,25 @@ FLOW_COLUMNS = [
     ["endpoint_path", "if(route = '', flow, route)"],
 ]
 FLOW_FP_COLUMNS = FLOW_COLUMNS + [["issue_fingerprint", "fingerprint"]]
+
+# HudFlowErrors notifies Slack, which prints every column as `name:value` in the message's Group line, so its columns
+# are few and short, and carry the error itself from a Hud forensic of the fingerprint. A column is also part of
+# the alert group, so each one is fixed for a fingerprint: no counts or times.
+ERROR_COLUMNS = [
+    ["service", "service"],
+    ["env", "env"],
+    # "PUT /ide/add-ide-checkin" for an HTTP flow, else the flow key with spaces ("queue bullmq evaluations"): Slack
+    # links the title, and a "|" in it would end the link.
+    ["flow", "fx_flow"],
+    # An HTTP error can have no exception (a 503 returned, not thrown): then the forensic's status code.
+    ["error", "multiIf(fx_exception != '' AND fx_message != '', concat(fx_exception, ': ', fx_message), "
+              "fx_exception != '', fx_exception, fx_status != '', concat('HTTP ', fx_status, ' (no exception)'), "
+              "'no forensic yet')"],
+    ["at", "if(fx_function = '', '', if(fx_file = '', fx_function, concat(fx_function, ' (', fx_file, ')')))"],
+    ["fingerprint", "fingerprint"],
+]
+# The longest error message kept, in characters; whitespace (a multi-line ZodError, say) is folded to single spaces.
+ERROR_MESSAGE_CHARS = 160
 FN_COLUMNS = [
     ["job", "service"],
     ["deployment_environment_name", "env"],
@@ -102,8 +121,44 @@ def flow_errors():
         "  GROUP BY " + FLOW_NO_ROUTE + ", fingerprint\n"
         "  WINDOW flow_rows AS (PARTITION BY " + FLOW_NO_ROUTE + ")"
     )
+    # The error of each fingerprint, from its first error forensic of the last 7 days (one is recorded per fingerprint
+    # every few hours): always the same forensic, so the text stays the same while the alert fires, even when a
+    # message carries ids. Forensic bodies are large and stored next to
+    # far larger baseline forensics, so that forensic is found on the small columns first, and the body is read
+    # for that one row; and only for fingerprints that can fire (enough issues in the window).
+    message = "replaceRegexpAll(JSONExtractString(Body, 'exceptions', 1, 'message'), '\\\\s+', ' ')"
+    frame = "JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', '{}')"
+    week = "Timestamp > " + END + " - INTERVAL 7 DAY"
+    forensics = (
+        "  SELECT env, ServiceName AS service, fingerprint,\n"
+        "    any(JSONExtractString(Body, 'exceptions', 1, 'name')) AS fx_exception,\n"
+        "    any(if(lengthUTF8(" + message + ") > " + str(ERROR_MESSAGE_CHARS) + ",\n"
+        "      concat(substringUTF8(" + message + ", 1, " + str(ERROR_MESSAGE_CHARS - 1) + "), '…'), "
+        + message + ")) AS fx_message,\n"
+        "    any(" + frame.format("code.function.name") + ") AS fx_function,\n"
+        "    any(" + frame.format("code.file.path") + ") AS fx_file,\n"
+        "    any(LogAttributes['http.response.status_code']) AS fx_status\n"
+        "  FROM " + table("otel_logs") + "\n"
+        "  WHERE EventName = 'hud.forensic' AND forensic_type = 'error' AND " + week + "\n"
+        "    AND (env, ServiceName, fingerprint, Timestamp) IN (\n"
+        "      SELECT env, ServiceName, fingerprint, min(Timestamp) FROM " + table("otel_logs") + "\n"
+        "      WHERE forensic_type = 'error' AND " + week + "\n"
+        "        AND fingerprint IN (SELECT fingerprint FROM " + table("endpoint_metrics_union") + "\n"
+        "          WHERE " + window + " AND fingerprint != ''\n"
+        "          GROUP BY fingerprint HAVING sum(issues) >= " + str(FLOW_MIN_ERRORS) + ")\n"
+        "      GROUP BY env, ServiceName, fingerprint)\n"
+        "  GROUP BY env, ServiceName, fingerprint"
+    )
+    joined = (
+        "  SELECT m.*, f.fx_exception, f.fx_message, f.fx_function, f.fx_file, f.fx_status,\n"
+        "    if(m.flow_type = 'http' AND m.method != '' AND m.route != '', concat(m.method, ' ', m.route), "
+        "replaceAll(m.flow, '|', ' ')) AS fx_flow\n"
+        "  FROM (\n" + source + "\n  ) AS m\n"
+        "  LEFT JOIN (\n" + forensics + "\n  ) AS f ON f.env = m.env AND f.service = m.service AND f.fingerprint = m.fingerprint"
+    )
     where = ["errors >= " + str(FLOW_MIN_ERRORS), "runs > 0", "errors / runs >= 0.01"]
-    return select(FLOW_FP_COLUMNS, "errors / runs", source, where)
+    # The value is the error count, so the notification reads "22 meets or exceeds 3"; the rate is a gate in WHERE.
+    return select(ERROR_COLUMNS, "errors", joined, where)
 
 
 def degradation(current_hours, reference_hours, current_buckets, reference_buckets, min_calls):
@@ -256,16 +311,17 @@ def alerts():
         _alert(
             "HudFlowErrors",
             flow_errors(),
-            FLOW_FP_COLUMNS,
+            ERROR_COLUMNS,
             "5m",
-            0.01,
+            FLOW_MIN_ERRORS,
             "warning",
-            "Hud-style errors on {{attributes.job}} {{attributes.code_flow_name}}",
-            "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=3 errors, >=1%).",
+            "Errors on {{attributes.service}} {{attributes.flow}} ({{attributes.env}})",
+            "Errors of this fingerprint in the 10 minutes before the last 10 (fires at 3+ errors and 1%+ of the flow's runs).",
             "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: "
             "an SQS flow divides by its messages, every other flow by its runs. "
-            "HTTP 4xx are excluded. Value is the error rate; there is no row below 3 errors or 1%. "
-            "The error minimum keeps a single error on a quiet flow from notifying.",
+            "HTTP 4xx are excluded. Value is the fingerprint's error count; there is no row below 3 errors or 1%. "
+            "The error minimum keeps a single error on a quiet flow from notifying. "
+            "The columns carry the error from a forensic of the fingerprint, for the Slack message.",
             gaps=[issue_gap],
         ),
         _alert(

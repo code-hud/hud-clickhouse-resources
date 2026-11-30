@@ -63,7 +63,9 @@ class AlertDefinitionsTest(unittest.TestCase):
         self.assertEqual(self.doc["format"], dl.ALERT_FORMAT)
 
     def test_sql_is_a_grouped_line_chart_query(self):
-        tables = {"endpoint_metrics_union", "endpoint_durations", "endpoint_metrics_lean_1h", "function_metrics_lean_1h"}
+        # otel_logs: HudFlowErrors reads the error of a fingerprint from its forensic.
+        tables = {"endpoint_metrics_union", "endpoint_durations", "endpoint_metrics_lean_1h", "function_metrics_lean_1h",
+                  "otel_logs"}
         for alert in self.doc["alerts"]:
             sql = alert["sql"]
             for macro in ("startDateMilliseconds", "endDateMilliseconds", "intervalSeconds"):
@@ -115,6 +117,13 @@ class AlertDefinitionsTest(unittest.TestCase):
         self.assertIn("INTERVAL 10 MINUTE", flow)
         self.assertIn("errors >= 3", flow)
         self.assertNotIn("runs >= 20", flow)
+        # The Slack message carries the error from the fingerprint's forensic, read for one forensic per fingerprint.
+        self.assertEqual([c for c, _ in self.alerts["HudFlowErrors"]["columns"]],
+                         ["service", "env", "flow", "error", "at", "fingerprint"])
+        self.assertIn("FROM hud_otel.otel_logs", flow)
+        self.assertIn("min(Timestamp)", flow)
+        self.assertIn("HAVING sum(issues) >= 3", flow)
+        self.assertIn("errors AS value", flow)
         spike = self.alerts["HudErrorRateSpike"]
         self.assertIn("quantileExactInclusiveIf(0.99)", spike["sql"])
         self.assertIn("INTERVAL 193 HOUR", spike["sql"])  # the last hour and the 8 days before it
@@ -301,7 +310,7 @@ class AlertImportTest(unittest.TestCase):
             self.assertEqual(mock.state["webhooks"][0]["service"], "generic")
             flow = next(a for a in mock.state["alerts"] if a["displayName"] == "HudFlowErrors")
             self.assertEqual(flow["interval"], "5m")
-            self.assertEqual(flow["threshold"], 0.01)
+            self.assertEqual(flow["threshold"], 3)
             self.assertEqual(flow["channel"]["webhookId"], mock.state["webhooks"][0]["id"])
             sql = flow["chartConfig"]["sqlTemplate"]
             self.assertIn("FROM otel.endpoint_metrics_union\n", sql)

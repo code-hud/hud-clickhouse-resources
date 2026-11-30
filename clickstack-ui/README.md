@@ -120,7 +120,7 @@ The export writes every dashboard whose name starts with `Hud:` (`--name-prefix`
 
 The rules read the SQL tables of the [Hud collector](https://github.com/code-hud/hud-otel-collector) (`hud-migrate/schema/0002_sql.sql`), the ones the [dashboards](#the-dashboards) read, and define `hud_duration_quantile` for percentiles in their `WITH` clause. They need no function on the server and no recording rules: the hourly tables are already the hourly aggregates.
 
-Each rule is an inline SQL alert that fires once per flow or fingerprint. Its columns keep the OpenSearch rules' label names (`job`, `code_flow_name`, `issue_fingerprint`, ...), so a webhook body written for those still works.
+Each rule is an inline SQL alert that fires once per flow or fingerprint. Its columns keep the OpenSearch rules' label names (`job`, `code_flow_name`, `issue_fingerprint`, ...), so a webhook body written for those still works, except `HudFlowErrors`: see [The Slack message of HudFlowErrors](#the-slack-message-of-hudflowerrors).
 
 ```bash
 export CLICKSTACK_API_KEY=<personal API key>
@@ -145,12 +145,27 @@ The alerts are attached to the `Hud endpoints` source (`--source-name`), which t
 
 | Alert | Schedule | Threshold (`above`, so `>=`) | Reads | OpenSearch equivalent |
 | --- | --- | --- | --- | --- |
-| `HudFlowErrors` | 5m | error rate 0.01 | `endpoint_metrics_union` (the view of both fine endpoint tables) | Both `HudFlowErrors` rules (non-SQS and SQS) as one alert. Window [now-20m, now-10m], at least 3 errors in it, so a single error on a quiet flow does not notify. |
+| `HudFlowErrors` | 5m | 3 errors (and an error rate of 0.01) | `endpoint_metrics_union` (the view of both fine endpoint tables), `otel_logs` (the error's forensic) | Both `HudFlowErrors` rules (non-SQS and SQS) as one alert. Window [now-20m, now-10m], at least 3 errors in it, so a single error on a quiet flow does not notify. The value is the error count. |
 | `HudWeekOverWeekDegradation` | 1h | p90 ratio 1.7 | `endpoint_metrics_lean_1h` | Same gates: 84 hourly buckets, 350 invocations, p90 >= 150ms. |
 | `HudDayOverWeekDegradation` | 1h | p90 ratio 1.7 | `endpoint_metrics_lean_1h` | 12 and 84 hourly buckets, 100 invocations, p90 >= 150ms. |
 | `HudLatencySpike` | 5m | p90 ratio 1.7 | `endpoint_durations` | The window stays 10m against the previous 23h50m. ClickStack has no 10m schedule. |
 | `HudErrorRateSpike` | 1h | error rate 0.05 | `endpoint_metrics_lean_1h` | Critical, alpha. Twice the p99 of the previous 8 days, SQS split as in `HudFlowErrors`. |
 | `HudFunctionDayOverWeekDegradation` | 1h | p90 ratio 1.7 | `function_metrics_lean_1h` | Not imported unless `--include-inert`. Same placeholder regex as the OpenSearch file, which is also not deployed until you set it. |
+
+### The Slack message of HudFlowErrors
+
+ClickStack's Slack webhook prints every column of the alert as `name:value` in the message's `Group:` line, so `HudFlowErrors` returns a few short columns, with the error itself:
+
+| Column | Example |
+| --- | --- |
+| `service` | `api` |
+| `env` | `dog` |
+| `flow` | `PUT /ide/add-ide-checkin` (a non-HTTP flow keeps its key, with spaces for `\|`) |
+| `error` | `PrismaClientKnownRequestError: Transaction API error: Unable to start a transaction in the given time.` (at most 160 characters of the message; `HTTP 503 (no exception)` when the flow returned an error without throwing) |
+| `at` | `PrismaUsersDao.updateUserIDECheckin (users.dao.ts)` |
+| `fingerprint` | `89b9639734ffea97` |
+
+The title reads `Errors on api PUT /ide/add-ide-checkin (dog)`, and the value line `22 meets or exceeds 3` is the error count. The error comes from the fingerprint's first error forensic of the last 7 days, so it stays the same while the alert fires (a column is part of the alert's group: if it changed, ClickStack would resolve the group and fire a new one). A fingerprint whose first forensic is not stored yet shows `no forensic yet`, and when the forensic arrives the alert resolves and fires once more with the error.
 
 ### How they differ from the OpenSearch rules
 

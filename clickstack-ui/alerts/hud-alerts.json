@@ -6,49 +6,45 @@
       "name": "HudFlowErrors",
       "install": true,
       "interval": "5m",
-      "threshold": 0.01,
+      "threshold": 3,
       "thresholdType": "above",
       "severity": "warning",
       "tags": [
         "warning"
       ],
-      "summary": "Hud-style errors on {{attributes.job}} {{attributes.code_flow_name}}",
-      "description": "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=3 errors, >=1%).",
-      "note": "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: an SQS flow divides by its messages, every other flow by its runs. HTTP 4xx are excluded. Value is the error rate; there is no row below 3 errors or 1%. The error minimum keeps a single error on a quiet flow from notifying.",
+      "summary": "Errors on {{attributes.service}} {{attributes.flow}} ({{attributes.env}})",
+      "description": "Errors of this fingerprint in the 10 minutes before the last 10 (fires at 3+ errors and 1%+ of the flow's runs).",
+      "note": "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: an SQS flow divides by its messages, every other flow by its runs. HTTP 4xx are excluded. Value is the fingerprint's error count; there is no row below 3 errors or 1%. The error minimum keeps a single error on a quiet flow from notifying. The columns carry the error from a forensic of the fingerprint, for the Slack message.",
       "gaps": [
         "An issue row has no status code column: 4xx is told from framework_result, and the method and path come from the flow's runs."
       ],
       "columns": [
         [
-          "job",
+          "service",
           "service"
         ],
         [
-          "deployment_environment_name",
+          "env",
           "env"
         ],
         [
-          "code_flow_type",
-          "flow_type"
+          "flow",
+          "fx_flow"
         ],
         [
-          "code_flow_name",
-          "flow"
+          "error",
+          "multiIf(fx_exception != '' AND fx_message != '', concat(fx_exception, ': ', fx_message), fx_exception != '', fx_exception, fx_status != '', concat('HTTP ', fx_status, ' (no exception)'), 'no forensic yet')"
         ],
         [
-          "endpoint_method",
-          "method"
+          "at",
+          "if(fx_function = '', '', if(fx_file = '', fx_function, concat(fx_function, ' (', fx_file, ')')))"
         ],
         [
-          "endpoint_path",
-          "if(route = '', flow, route)"
-        ],
-        [
-          "issue_fingerprint",
+          "fingerprint",
           "fingerprint"
         ]
       ],
-      "sql": "SELECT\n  toDateTime(toStartOfInterval(fromUnixTimestamp64Milli({startDateMilliseconds:Int64}), INTERVAL {intervalSeconds:Int64} SECOND), 'UTC') AS ts,\n  service AS job,\n  env AS deployment_environment_name,\n  flow_type AS code_flow_type,\n  flow AS code_flow_name,\n  method AS endpoint_method,\n  if(route = '', flow, route) AS endpoint_path,\n  fingerprint AS issue_fingerprint,\n  errors / runs AS value\nFROM (\n  SELECT env, service, flow_type, flow, fingerprint,\n    sumIf(issues, NOT match(framework_result, '^4..$')) AS errors,\n    sum(sum(if(flow_type = 'sqs', messages, toFloat64(calls)))) OVER flow_rows AS runs,\n    max(max(method)) OVER flow_rows AS method, max(max(route)) OVER flow_rows AS route\n  FROM hud_otel.endpoint_metrics_union\n  WHERE t > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 20 MINUTE AND t <= toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 10 MINUTE\n  GROUP BY env, service, flow_type, flow, fingerprint\n  WINDOW flow_rows AS (PARTITION BY env, service, flow_type, flow)\n)\nWHERE errors >= 3\n  AND runs > 0\n  AND errors / runs >= 0.01\n"
+      "sql": "SELECT\n  toDateTime(toStartOfInterval(fromUnixTimestamp64Milli({startDateMilliseconds:Int64}), INTERVAL {intervalSeconds:Int64} SECOND), 'UTC') AS ts,\n  service AS service,\n  env AS env,\n  fx_flow AS flow,\n  multiIf(fx_exception != '' AND fx_message != '', concat(fx_exception, ': ', fx_message), fx_exception != '', fx_exception, fx_status != '', concat('HTTP ', fx_status, ' (no exception)'), 'no forensic yet') AS error,\n  if(fx_function = '', '', if(fx_file = '', fx_function, concat(fx_function, ' (', fx_file, ')'))) AS at,\n  fingerprint AS fingerprint,\n  errors AS value\nFROM (\n  SELECT m.*, f.fx_exception, f.fx_message, f.fx_function, f.fx_file, f.fx_status,\n    if(m.flow_type = 'http' AND m.method != '' AND m.route != '', concat(m.method, ' ', m.route), replaceAll(m.flow, '|', ' ')) AS fx_flow\n  FROM (\n  SELECT env, service, flow_type, flow, fingerprint,\n    sumIf(issues, NOT match(framework_result, '^4..$')) AS errors,\n    sum(sum(if(flow_type = 'sqs', messages, toFloat64(calls)))) OVER flow_rows AS runs,\n    max(max(method)) OVER flow_rows AS method, max(max(route)) OVER flow_rows AS route\n  FROM hud_otel.endpoint_metrics_union\n  WHERE t > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 20 MINUTE AND t <= toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 10 MINUTE\n  GROUP BY env, service, flow_type, flow, fingerprint\n  WINDOW flow_rows AS (PARTITION BY env, service, flow_type, flow)\n  ) AS m\n  LEFT JOIN (\n  SELECT env, ServiceName AS service, fingerprint,\n    any(JSONExtractString(Body, 'exceptions', 1, 'name')) AS fx_exception,\n    any(if(lengthUTF8(replaceRegexpAll(JSONExtractString(Body, 'exceptions', 1, 'message'), '\\\\s+', ' ')) > 160,\n      concat(substringUTF8(replaceRegexpAll(JSONExtractString(Body, 'exceptions', 1, 'message'), '\\\\s+', ' '), 1, 159), '\u2026'), replaceRegexpAll(JSONExtractString(Body, 'exceptions', 1, 'message'), '\\\\s+', ' '))) AS fx_message,\n    any(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name')) AS fx_function,\n    any(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.file.path')) AS fx_file,\n    any(LogAttributes['http.response.status_code']) AS fx_status\n  FROM hud_otel.otel_logs\n  WHERE EventName = 'hud.forensic' AND forensic_type = 'error' AND Timestamp > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 7 DAY\n    AND (env, ServiceName, fingerprint, Timestamp) IN (\n      SELECT env, ServiceName, fingerprint, min(Timestamp) FROM hud_otel.otel_logs\n      WHERE forensic_type = 'error' AND Timestamp > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 7 DAY\n        AND fingerprint IN (SELECT fingerprint FROM hud_otel.endpoint_metrics_union\n          WHERE t > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 20 MINUTE AND t <= toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 10 MINUTE AND fingerprint != ''\n          GROUP BY fingerprint HAVING sum(issues) >= 3)\n      GROUP BY env, ServiceName, fingerprint)\n  GROUP BY env, ServiceName, fingerprint\n  ) AS f ON f.env = m.env AND f.service = m.service AND f.fingerprint = m.fingerprint\n)\nWHERE errors >= 3\n  AND runs > 0\n  AND errors / runs >= 0.01\n"
     },
     {
       "name": "HudWeekOverWeekDegradation",
