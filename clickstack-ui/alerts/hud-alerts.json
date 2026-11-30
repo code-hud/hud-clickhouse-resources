@@ -13,8 +13,8 @@
         "warning"
       ],
       "summary": "Hud-style errors on {{attributes.job}} {{attributes.code_flow_name}}",
-      "description": "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=3 errors, >=20 runs, >=1%).",
-      "note": "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: an SQS flow divides by its messages, every other flow by its runs. HTTP 4xx are excluded. Value is the error rate; there is no row below 3 errors, 20 runs or 1%. The volume gates keep a single error on a quiet flow from notifying.",
+      "description": "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=3 errors, >=1%).",
+      "note": "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: an SQS flow divides by its messages, every other flow by its runs. HTTP 4xx are excluded. Value is the error rate; there is no row below 3 errors or 1%. The error minimum keeps a single error on a quiet flow from notifying.",
       "gaps": [
         "An issue row has no status code column: 4xx is told from framework_result, and the method and path come from the flow's runs."
       ],
@@ -48,7 +48,7 @@
           "fingerprint"
         ]
       ],
-      "sql": "SELECT\n  toDateTime(toStartOfInterval(fromUnixTimestamp64Milli({startDateMilliseconds:Int64}), INTERVAL {intervalSeconds:Int64} SECOND), 'UTC') AS ts,\n  service AS job,\n  env AS deployment_environment_name,\n  flow_type AS code_flow_type,\n  flow AS code_flow_name,\n  method AS endpoint_method,\n  if(route = '', flow, route) AS endpoint_path,\n  fingerprint AS issue_fingerprint,\n  errors / runs AS value\nFROM (\n  SELECT env, service, flow_type, flow, fingerprint,\n    sumIf(issues, NOT match(framework_result, '^4..$')) AS errors,\n    sum(sum(if(flow_type = 'sqs', messages, toFloat64(calls)))) OVER flow_rows AS runs,\n    max(max(method)) OVER flow_rows AS method, max(max(route)) OVER flow_rows AS route\n  FROM hud_otel.endpoint_metrics_union\n  WHERE t > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 20 MINUTE AND t <= toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 10 MINUTE\n  GROUP BY env, service, flow_type, flow, fingerprint\n  WINDOW flow_rows AS (PARTITION BY env, service, flow_type, flow)\n)\nWHERE errors >= 3\n  AND runs >= 20\n  AND errors / runs >= 0.01\n"
+      "sql": "SELECT\n  toDateTime(toStartOfInterval(fromUnixTimestamp64Milli({startDateMilliseconds:Int64}), INTERVAL {intervalSeconds:Int64} SECOND), 'UTC') AS ts,\n  service AS job,\n  env AS deployment_environment_name,\n  flow_type AS code_flow_type,\n  flow AS code_flow_name,\n  method AS endpoint_method,\n  if(route = '', flow, route) AS endpoint_path,\n  fingerprint AS issue_fingerprint,\n  errors / runs AS value\nFROM (\n  SELECT env, service, flow_type, flow, fingerprint,\n    sumIf(issues, NOT match(framework_result, '^4..$')) AS errors,\n    sum(sum(if(flow_type = 'sqs', messages, toFloat64(calls)))) OVER flow_rows AS runs,\n    max(max(method)) OVER flow_rows AS method, max(max(route)) OVER flow_rows AS route\n  FROM hud_otel.endpoint_metrics_union\n  WHERE t > toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 20 MINUTE AND t <= toDateTime(fromUnixTimestamp64Milli({endDateMilliseconds:Int64}), 'UTC') - INTERVAL 10 MINUTE\n  GROUP BY env, service, flow_type, flow, fingerprint\n  WINDOW flow_rows AS (PARTITION BY env, service, flow_type, flow)\n)\nWHERE errors >= 3\n  AND runs > 0\n  AND errors / runs >= 0.01\n"
     },
     {
       "name": "HudWeekOverWeekDegradation",
