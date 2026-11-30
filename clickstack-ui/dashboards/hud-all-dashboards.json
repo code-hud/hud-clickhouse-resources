@@ -514,7 +514,7 @@
           "name": "Forensics",
           "config": {
             "displayType": "markdown",
-            "markdown": "Failed or slow requests Hud captured. Click a Forensic id for its page."
+            "markdown": "Requests Hud captured: failed, slow or a baseline. Click one for its JSON."
           }
         },
         {
@@ -523,12 +523,12 @@
           "y": 53,
           "w": 24,
           "h": 10,
-          "name": "Forensics (click one for its latest forensic)",
+          "name": "Forensics in this service (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS Time, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -539,6 +539,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {
@@ -870,7 +875,7 @@
           "id": "t6db75b5523",
           "x": 0,
           "y": 11,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Runs/s",
           "config": {
@@ -884,24 +889,10 @@
           }
         },
         {
-          "id": "tef9a3cdbb3",
-          "x": 16,
-          "y": 11,
-          "w": 8,
-          "h": 10,
-          "name": "Exceptions in failed requests (forensics)",
-          "config": {
-            "configType": "sql",
-            "displayType": "table",
-            "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, count() AS Count FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $endpoint) GROUP BY Exception, Function ORDER BY Count DESC"
-          }
-        },
-        {
           "id": "tc6ca4ade8c",
           "x": 0,
           "y": 16,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Duration (ms): Avg / P90 / P99 / P100",
           "config": {
@@ -918,7 +909,7 @@
           "id": "t08b8f37251",
           "x": 0,
           "y": 21,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Err Rate (%)",
           "config": {
@@ -932,43 +923,10 @@
           }
         },
         {
-          "id": "t3dcb3ee494",
-          "x": 16,
-          "y": 21,
-          "w": 8,
-          "h": 12,
-          "name": "Latest forensics (click a Forensic id for its page)",
-          "config": {
-            "configType": "sql",
-            "displayType": "table",
-            "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT LogAttributes['issue.fingerprint'] AS Forensic, Timestamp AS time, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, LogAttributes['hud.issue.caught'] AS Caught, JSONExtractString(Body, 's3_pointer') AS `Forensic (S3)`, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $endpoint) ORDER BY Timestamp DESC LIMIT 200",
-            "onClick": {
-              "type": "dashboard",
-              "target": {
-                "mode": "id",
-                "id": "6afc5a0000000000000000a5"
-              },
-              "filters": [
-                {
-                  "kind": "expressionTemplate",
-                  "expression": "LogAttributes['issue.fingerprint']",
-                  "template": "{{Forensic}}"
-                },
-                {
-                  "kind": "expressionTemplate",
-                  "expression": "env",
-                  "template": "{{Env}}"
-                }
-              ]
-            }
-          }
-        },
-        {
           "id": "t45b2ebed65",
           "x": 0,
           "y": 26,
-          "w": 16,
+          "w": 24,
           "h": 5,
           "name": "Queues: E2E avg (ms) and messages/s",
           "config": {
@@ -985,7 +943,7 @@
           "id": "tf31f38e4da",
           "x": 0,
           "y": 31,
-          "w": 5,
+          "w": 8,
           "h": 5,
           "name": "CPU (% of limit)",
           "config": {
@@ -1000,9 +958,9 @@
         },
         {
           "id": "ta89d46308b",
-          "x": 5,
+          "x": 8,
           "y": 31,
-          "w": 6,
+          "w": 8,
           "h": 5,
           "name": "Event loop utilization (%)",
           "config": {
@@ -1017,9 +975,9 @@
         },
         {
           "id": "t3e83aefd77",
-          "x": 11,
+          "x": 16,
           "y": 31,
-          "w": 5,
+          "w": 8,
           "h": 5,
           "name": "Memory (% of limit)",
           "config": {
@@ -1104,17 +1062,41 @@
           }
         },
         {
-          "id": "t84a91fc42b",
+          "id": "t3dcb3ee494",
           "x": 0,
           "y": 61,
           "w": 24,
           "h": 13,
-          "name": "Forensics (full JSON): expand a row",
+          "name": "Forensics in this flow (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, ServiceName AS serviceName, LogAttributes['hud.forensic.type'] AS `hud.forensic.type`, LogAttributes['code.flow.name'] AS `code.flow.name`, Body AS body FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $endpoint) ORDER BY Timestamp DESC LIMIT 200"
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['issue.fingerprint'] AS Fingerprint, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, LogAttributes['hud.issue.caught'] AS Caught, JSONExtractString(Body, 's3_pointer') AS `Forensic (S3)`, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $endpoint) ORDER BY Timestamp DESC LIMIT 200",
+            "onClick": {
+              "type": "dashboard",
+              "target": {
+                "mode": "id",
+                "id": "6afc5a0000000000000000a5"
+              },
+              "filters": [
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
+                  "template": "{{Forensic}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "env",
+                  "template": "{{Env}}"
+                }
+              ]
+            }
           }
         }
       ],
@@ -1467,12 +1449,12 @@
           "y": 31,
           "w": 24,
           "h": 13,
-          "name": "Forensics (click a Forensic id)",
+          "name": "Forensics of this function (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -1483,6 +1465,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {
@@ -1683,12 +1670,12 @@
           "y": 0,
           "w": 24,
           "h": 5,
-          "name": "Forensic — latest for the Fingerprint, last 7 days whatever the time range (the forensic column holds the full JSON)",
+          "name": "Forensic: the one clicked, else the latest of the Fingerprint in the last 30 days (the forensic column holds the full JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, ServiceName AS Service, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, LogAttributes['issue.fingerprint'] AS Fingerprint, TraceId AS traceId, Body AS forensic FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 7 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) ORDER BY Timestamp DESC LIMIT 1"
+            "sqlTemplate": "SELECT Timestamp AS time, ServiceName AS Service, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, LogAttributes['issue.fingerprint'] AS Fingerprint, TraceId AS traceId, Body AS forensic FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 30 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) AND $__filter(toString(Timestamp), $forensic) ORDER BY Timestamp DESC LIMIT 1"
           }
         },
         {
@@ -1702,7 +1689,7 @@
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT kv.1 AS Field, kv.2 AS Value FROM (SELECT Body FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 7 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) ORDER BY Timestamp DESC LIMIT 1) ARRAY JOIN JSONExtractKeysAndValuesRaw(Body) AS kv"
+            "sqlTemplate": "SELECT kv.1 AS Field, kv.2 AS Value FROM (SELECT Body FROM hud_otel.otel_logs WHERE Timestamp >= now() - INTERVAL 30 DAY AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation) AND $__filter(toString(Timestamp), $forensic) ORDER BY Timestamp DESC LIMIT 1) ARRAY JOIN JSONExtractKeysAndValuesRaw(Body) AS kv"
           }
         }
       ],
@@ -1739,6 +1726,18 @@
           "type": "QUERY_EXPRESSION",
           "expression": "LogAttributes['issue.fingerprint']",
           "where": "LogAttributes['issue.fingerprint'] != '' AND $__filter(ResourceAttributes['deployment.environment.name'], $env)",
+          "whereLanguage": "sql",
+          "isBroadcastEnabled": true,
+          "isVariableEnabled": true,
+          "sourceId": "6af4960727939662854d75df"
+        },
+        {
+          "id": "f-forensic",
+          "type": "QUERY_EXPRESSION",
+          "name": "Forensic",
+          "variableName": "forensic",
+          "expression": "toString(Timestamp)",
+          "where": "EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(LogAttributes['issue.fingerprint'], $investigation)",
           "whereLanguage": "sql",
           "isBroadcastEnabled": true,
           "isVariableEnabled": true,

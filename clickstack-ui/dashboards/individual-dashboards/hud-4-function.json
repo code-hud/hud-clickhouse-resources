@@ -346,12 +346,12 @@
           "y": 31,
           "w": 24,
           "h": 13,
-          "name": "Forensics (click a Forensic id)",
+          "name": "Forensics of this function (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS time, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['code.flow.name'] AS Flow, LogAttributes['http.response.status_code'] AS Status, round(JSONExtractFloat(Body, 'duration') / 1e6, 1) AS `Duration ms`, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') AS Caller, left(splitByChar('\\n', JSONExtractString(Body, 'exceptions', 1, 'message'))[1], 120) AS Message, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND LogAttributes['hud.forensic.type'] = 'error' AND $__filter(ServiceName, $service) AND $__filter(LogAttributes['code.flow.name'], $flow) AND (JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') != '' OR JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name') != '') AND ($__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name'), $function) OR $__filter(JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'caller', 'code.function.name'), $function)) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -362,6 +362,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {

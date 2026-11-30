@@ -391,7 +391,7 @@
           "name": "Forensics",
           "config": {
             "displayType": "markdown",
-            "markdown": "Failed or slow requests Hud captured. Click a Forensic id for its page."
+            "markdown": "Requests Hud captured: failed, slow or a baseline. Click one for its JSON."
           }
         },
         {
@@ -400,12 +400,12 @@
           "y": 53,
           "w": 24,
           "h": 10,
-          "name": "Forensics (click one for its latest forensic)",
+          "name": "Forensics in this service (click one for its JSON)",
           "config": {
             "configType": "sql",
             "displayType": "table",
             "connectionId": "6af4960727939662854d75db",
-            "sqlTemplate": "SELECT Timestamp AS Time, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Forensic, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
+            "sqlTemplate": "SELECT toString(Timestamp) AS Forensic, LogAttributes['hud.forensic.type'] AS Trigger, LogAttributes['code.flow.name'] AS Flow, JSONExtractString(Body, 'exceptions', 1, 'executionFlow', 1, 'function', 'code.function.name') AS Function, JSONExtractString(Body, 'exceptions', 1, 'name') AS Exception, LogAttributes['issue.fingerprint'] AS Fingerprint, ${env:sqlstring} AS Env FROM hud_otel.otel_logs WHERE Timestamp >= fromUnixTimestamp64Milli({startDateMilliseconds:Int64}) AND Timestamp < fromUnixTimestamp64Milli({endDateMilliseconds:Int64}) AND EventName = 'hud.forensic' AND $__filter(ResourceAttributes['deployment.environment.name'], $env) AND $__filter(ServiceName, $service) ORDER BY Timestamp DESC LIMIT 200",
             "onClick": {
               "type": "dashboard",
               "target": {
@@ -416,6 +416,11 @@
                 {
                   "kind": "expressionTemplate",
                   "expression": "LogAttributes['issue.fingerprint']",
+                  "template": "{{Fingerprint}}"
+                },
+                {
+                  "kind": "expressionTemplate",
+                  "expression": "toString(Timestamp)",
                   "template": "{{Forensic}}"
                 },
                 {

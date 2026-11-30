@@ -25,7 +25,7 @@ Every tile is a SQL query of the tables the [Hud collector](https://github.com/c
 | **Hud: 2. Service Overview** | One service, in sections: Metrics (KPIs, runs, error rate and duration, then CPU, memory and event loop utilization), Flows, Functions, Forensics and Sessions (with their pod). Every table is full width. Click a flow, function or forensic for its page. |
 | **Hud: 3. Flow** | One flow (HTTP endpoint, queue consumer or custom flow): runs, error rate, latency percentiles, status codes, queue latency, the functions it runs, and its exceptions, forensics and full forensic JSON. |
 | **Hud: 4. Function** | One function: runs, errors by type, latency, runs by version, its callers and callees, the flows it runs in, and its forensics. |
-| **Hud: 5. Forensic Details** | The latest Hud forensic of one error fingerprint, with all its fields. |
+| **Hud: 5. Forensic Details** | One Hud forensic with all its fields and its full JSON: the one clicked in a forensics table, or the latest of a fingerprint (from **Issues in this flow**). |
 
 Each dashboard has an **Environment** selector, and Service, Flow and Function selectors where they apply, in that order. Each selector lists only the values that go with the ones before it: the services of the selected environment, the flows of the selected services, and the functions of the selected services and flows. Clicking a row opens the next dashboard in the same tab with the clicked item, the selected environment and the time range already selected.
 
@@ -187,7 +187,7 @@ The dashboards show no alerts. ClickStack's **Alerts** page lists these rules wi
 - **One environment at a time.** The Environment selector takes exactly one value.
 - **The environment is not remembered.** ClickStack has no per-user saved selection: a dashboard opened from the list starts on the environment it was imported with. Moving between the dashboards by clicking rows keeps the selected environment.
 - **Selector values ignore the time range.** The Service, Flow and Function selectors list every matching value the labels table has, also values that have no data in the selected range. The Fingerprint selector of **Hud: 5. Forensic Details** does follow the range: widen it if the list is empty.
-- **Forensic Details looks back 7 days.** The forensics tables on the other dashboards follow the selected time range, so on a short range they can be empty: a forensic is recorded once per fingerprint. **Hud: 5. Forensic Details** shows the latest forensic of the last 7 days, whatever the selected range, so a link from an issue still finds it.
+- **Forensic Details looks back 30 days** (the forensics' TTL), whatever the selected range, so a link from any forensics table or issue still finds it. A forensics row passes the forensic itself (the **Forensic** column, its UTC time), so the page shows that one, baselines included; a row of **Issues in this flow** passes only the fingerprint, so the page shows its latest forensic. The forensics tables on the other dashboards follow the selected time range, so on a short range they can be empty: a forensic is recorded once per fingerprint every few hours.
 - **No "mapped" columns.** The metrics do not carry the SDK's static map of a service, so the Services table shows the functions and flows invoked in the selected range, not Hud's Functions mapped and Flows mapped.
 - **The `Env` column** (and `Service` or `Flow` in some tables) is there because a row link can only pass values that are in the row.
 

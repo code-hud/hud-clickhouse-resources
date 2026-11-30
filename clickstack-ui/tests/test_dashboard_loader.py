@@ -147,8 +147,8 @@ class DashboardFilesTest(unittest.TestCase):
         # Environment, then Service, then Flow, then Function: each selector lists only the
         # values that go with the selectors before it.
         depends_on = {"env": [], "service": ["env"], "endpoint": ["service"], "flow": ["service"],
-                      "function": ["service"], "investigation": ["env"]}
-        rank = ["env", "service", "endpoint", "flow", "function", "investigation"]
+                      "function": ["service"], "investigation": ["env"], "forensic": ["env", "investigation"]}
+        rank = ["env", "service", "endpoint", "flow", "function", "investigation", "forensic"]
         for d in self.dashboards:
             names = [f["variableName"] for f in d["filters"]]
             self.assertEqual(names, sorted(names, key=rank.index), d["name"])
