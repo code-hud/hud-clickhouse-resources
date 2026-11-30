@@ -145,7 +145,7 @@ The alerts are attached to the `Hud endpoints` source (`--source-name`), which t
 
 | Alert | Schedule | Threshold (`above`, so `>=`) | Reads | OpenSearch equivalent |
 | --- | --- | --- | --- | --- |
-| `HudFlowErrors` | 5m | error rate 0.01 | `endpoint_metrics_union` (the view of both fine endpoint tables) | Both `HudFlowErrors` rules (non-SQS and SQS) as one alert. Window [now-20m, now-10m], at least 1 error. |
+| `HudFlowErrors` | 5m | error rate 0.01 | `endpoint_metrics_union` (the view of both fine endpoint tables) | Both `HudFlowErrors` rules (non-SQS and SQS) as one alert. Window [now-20m, now-10m], at least 3 errors in it, so a single error on a quiet flow does not notify. |
 | `HudWeekOverWeekDegradation` | 1h | p90 ratio 1.7 | `endpoint_metrics_lean_1h` | Same gates: 84 hourly buckets, 350 invocations, p90 >= 150ms. |
 | `HudDayOverWeekDegradation` | 1h | p90 ratio 1.7 | `endpoint_metrics_lean_1h` | 12 and 84 hourly buckets, 100 invocations, p90 >= 150ms. |
 | `HudLatencySpike` | 5m | p90 ratio 1.7 | `endpoint_durations` | The window stays 10m against the previous 23h50m. ClickStack has no 10m schedule. |

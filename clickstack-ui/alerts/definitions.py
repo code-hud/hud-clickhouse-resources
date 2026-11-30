@@ -63,6 +63,9 @@ FN_COLUMNS = [
 ]
 
 # An issue row has no status code column; framework_result is the response status of an HTTP flow's issue.
+# HudFlowErrors only notifies on a burst: one error on a flow with a handful of runs is a high rate but not an incident.
+FLOW_MIN_ERRORS = 3
+
 NOT_4XX = "NOT match(framework_result, '^4..$')"
 P90 = "hud_duration_quantile(0.9, {})"
 QUANTILE = """WITH (q, buckets) -> if(empty(buckets), nan,
@@ -99,7 +102,8 @@ def flow_errors():
         "  GROUP BY " + FLOW_NO_ROUTE + ", fingerprint\n"
         "  WINDOW flow_rows AS (PARTITION BY " + FLOW_NO_ROUTE + ")"
     )
-    return select(FLOW_FP_COLUMNS, "errors / runs", source, ["errors >= 1", "runs > 0", "errors / runs >= 0.01"])
+    where = ["errors >= " + str(FLOW_MIN_ERRORS), "runs > 0", "errors / runs >= 0.01"]
+    return select(FLOW_FP_COLUMNS, "errors / runs", source, where)
 
 
 def degradation(current_hours, reference_hours, current_buckets, reference_buckets, min_calls):
@@ -257,10 +261,11 @@ def alerts():
             0.01,
             "warning",
             "Hud-style errors on {{attributes.job}} {{attributes.code_flow_name}}",
-            "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=1 error, >=1%).",
+            "Error {{attributes.issue_fingerprint}} rate {{value}} over [now-20m, now-10m] (>=3 errors, >=1%).",
             "Both OpenSearch HudFlowErrors rules (non-SQS and SQS) are this one alert: "
             "an SQS flow divides by its messages, every other flow by its runs. "
-            "HTTP 4xx are excluded. Value is the error rate; there is no row below 1 error or 1%.",
+            "HTTP 4xx are excluded. Value is the error rate; there is no row below 3 errors or 1%. "
+            "The error minimum keeps a single error on a quiet flow from notifying.",
             gaps=[issue_gap],
         ),
         _alert(
